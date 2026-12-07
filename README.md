@@ -47,3 +47,7 @@ Open `index.html` in a browser, or run `python3 -m http.server 8000` in this fol
 ## Credits
 
 Design adapted from [Story by HTML5 UP](https://html5up.net/story), used under CC BY 3.0. Keep the credit in the footer.
+
+## Instagram carousel
+
+The "Latest from Instagram" section has a Follow button already. To show posts that update on their own, use a free Instagram feed widget service (e.g. Behold or Elfsight; check their current free limits): connect @thearivuinitiative, choose a slider/carousel layout, copy the embed code, and paste it inside the `<div id="ig-feed">` in `index.html`, replacing the comment.
