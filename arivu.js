@@ -89,3 +89,58 @@ mapToggle.addEventListener('click', () => {
   }
 });
 mapToggle.hidden = false;
+
+const film = document.querySelector('#network-video');
+const playback = document.querySelector('#map-playback');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let userPaused = false;
+let inView = false;
+
+function updatePlaybackLabel() {
+  playback.textContent = film.ended ? 'Replay map' : film.paused ? 'Play map' : 'Pause map';
+}
+
+function playFilm() {
+  film.play().catch(updatePlaybackLabel);
+}
+
+playback.addEventListener('click', () => {
+  userPaused = !film.paused;
+  if (userPaused) film.pause();
+  else playFilm();
+});
+
+for (const event of ['play', 'pause', 'ended']) {
+  film.addEventListener(event, updatePlaybackLabel);
+}
+
+function syncPlayback() {
+  if (!inView || document.hidden) film.pause();
+  else if (!reducedMotion.matches && !userPaused && !film.ended) playFilm();
+}
+
+if ('IntersectionObserver' in window) {
+  film.controls = false;
+  playback.hidden = false;
+  const visibility = new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    syncPlayback();
+  }, { threshold: 0.15 });
+  visibility.observe(film);
+  document.addEventListener('visibilitychange', syncPlayback);
+  reducedMotion.addEventListener('change', () => {
+    if (reducedMotion.matches) film.pause();
+    else syncPlayback();
+  });
+}
+
+const questionForm = document.querySelector('#question-form');
+const sendQuestion = questionForm.querySelector('button[type="submit"]');
+questionForm.addEventListener('submit', () => {
+  sendQuestion.disabled = true;
+  sendQuestion.textContent = 'Sending…';
+});
+window.addEventListener('pageshow', () => {
+  sendQuestion.disabled = false;
+  sendQuestion.textContent = 'Send question';
+});
