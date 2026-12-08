@@ -1,11 +1,12 @@
 # The Arivu Initiative: website
 
-Static site for The Arivu Initiative. No build step: plain HTML + CSS, served as-is.
+Static site for The Arivu Initiative. No build step: plain HTML, CSS, and JavaScript, served as-is.
 
 ```
-index.html     page content (logo and favicon are embedded inline)
-main.css       base template styles
-arivu.css      Arivu-specific styles
+index.html     page content and sharing metadata
+arivu.css      layout, design tokens, and motion
+arivu.js       mobile navigation, section reveals, and the on-demand map
+assets/        Arivu mark, favicon, responsive workshop photos, social image, and Host Grotesk fonts
 .nojekyll      tells GitHub Pages to serve files as-is (skips Jekyll)
 LICENSE.txt    CC BY 3.0 licence for the HTML5 UP "Story" template
 ```
@@ -47,3 +48,11 @@ Open `index.html` in a browser, or run `python3 -m http.server 8000` in this fol
 ## Credits
 
 Design adapted from [Story by HTML5 UP](https://html5up.net/story), used under CC BY 3.0. Keep the credit in the footer.
+
+## Social previews
+
+The Open Graph image is `assets/arivu-social.jpg`. The canonical URL and social metadata point to `https://thearivuinitiative.org/`. If publishing to a different URL, update the canonical link, `og:url`, and absolute `og:image` URL in `index.html`.
+
+Contact links use `info@thearivuinitiative.org`. The map loads only when requested. The direct Google Maps link remains available independently of JavaScript.
+
+Host Grotesk is self-hosted. Its SIL Open Font License is in `assets/host-grotesk-OFL.txt`.
