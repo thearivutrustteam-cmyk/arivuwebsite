@@ -391,3 +391,6 @@ figcaption { padding-block-start: var(--space-3); color: var(--muted); font-size
 #question-form textarea { resize: vertical; min-block-size: 7rem; }
 #question-form button { justify-self: start; }
 #question-form button:disabled { cursor: progress; background: var(--forest-hover); }
+
+#question-status:not(:empty) { margin-top: var(--space-4); }
+#question-draft { justify-self: start; margin-top: var(--space-2); }

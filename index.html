@@ -176,14 +176,19 @@
           <h2 id="ask-title">Ask the Arivu team</h2>
           <p>Have a question about donating computers, the Manipay pilot, or getting involved? Send it to <a class="text-link" href="mailto:info@thearivuinitiative.org">info@thearivuinitiative.org</a> using this form.</p>
         </header>
-        <form id="question-form" action="https://formsubmit.co/info@thearivuinitiative.org" method="post">
-          <input type="hidden" name="_subject" value="New question from the Arivu website">
+        <form id="question-form" action="https://api.web3forms.com/submit" method="post">
+          <input type="hidden" name="access_key" value="6d9c8a7d-f256-4026-9250-48dfa9e78aad">
+          <input type="checkbox" name="botcheck" hidden tabindex="-1" autocomplete="off">
+          <input type="hidden" name="subject" value="New question from the Arivu website">
           <label for="question-email">Your email</label>
           <input type="email" id="question-email" name="email" autocomplete="email" required maxlength="254">
           <label for="question-text">Your question</label>
-          <textarea id="question-text" name="question" rows="5" required maxlength="5000"></textarea>
+          <textarea id="question-text" name="message" rows="5" required maxlength="5000"></textarea>
           <button class="button button-primary" type="submit">Send question</button>
+          <p id="question-status" role="status"></p>
+          <a class="text-link" id="question-draft" href="mailto:info@thearivuinitiative.org" hidden>Open question in my email app</a>
         </form>
+        <noscript><p>Email your question to <a href="mailto:info@thearivuinitiative.org">info@thearivuinitiative.org</a>.</p></noscript>
       </div>
     </section>
   </main>

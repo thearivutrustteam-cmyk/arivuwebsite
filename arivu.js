@@ -136,11 +136,43 @@ if ('IntersectionObserver' in window) {
 
 const questionForm = document.querySelector('#question-form');
 const sendQuestion = questionForm.querySelector('button[type="submit"]');
-questionForm.addEventListener('submit', () => {
+const questionStatus = document.querySelector('#question-status');
+const draftLink = document.querySelector('#question-draft');
+questionForm.hidden = false;
+
+draftLink.addEventListener('click', () => {
+  const data = new FormData(questionForm);
+  const body = data.get('message') + '\n\nReply email: ' + data.get('email');
+  draftLink.href = 'mailto:info@thearivuinitiative.org?subject=Question%20for%20the%20Arivu%20team&body=' + encodeURIComponent(body);
+});
+
+questionForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (sendQuestion.disabled) return;
   sendQuestion.disabled = true;
   sendQuestion.textContent = 'Sending…';
-});
-window.addEventListener('pageshow', () => {
-  sendQuestion.disabled = false;
-  sendQuestion.textContent = 'Send question';
+  draftLink.hidden = true;
+  questionStatus.textContent = '';
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(questionForm.action, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(new FormData(questionForm))),
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('Service unavailable');
+    const result = await response.json();
+    if (result.success !== true && result.success !== 'true') throw new Error('Submission unconfirmed');
+    questionForm.reset();
+    questionStatus.textContent = 'Thanks for your question. We’ll reply to the email address you provided.';
+  } catch {
+    questionStatus.textContent = 'We couldn’t confirm your submission. Your question is still here. Open it in your email app to send it directly, or try again later.';
+    draftLink.hidden = false;
+  } finally {
+    window.clearTimeout(timeout);
+    sendQuestion.disabled = false;
+    sendQuestion.textContent = 'Send question';
+  }
 });
