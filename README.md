@@ -50,4 +50,4 @@ Host Grotesk is self-hosted. Its SIL Open Font License is in `host-grotesk-OFL.t
 
 ## Question form
 
-After publishing, submit the form once and open the activation email from FormSubmit at info@thearivuinitiative.org. Confirm the form, then send a test question to verify delivery.
+The form submits directly to Web3Forms using the public form key for info@thearivuinitiative.org. The visitor’s email is included for replies.
