@@ -16,18 +16,10 @@ Open `index.html` in a browser, or run `python3 -m http.server 8000` in this fol
 
 ## Deploy on GitHub Pages
 
-1. Create a new **public** repository on GitHub.
-2. Upload these files to the repo root (`index.html` must be at the top level, not inside a subfolder), or push with git:
-   ```
-   git init
-   git add .
-   git commit -m "Initial site"
-   git branch -M main
-   git remote add origin https://github.com/<user>/<repo>.git
-   git push -u origin main
-   ```
-3. In the repo: **Settings → Pages → Build and deployment**. Source: **Deploy from a branch**, branch **main**, folder **/ (root)**, then Save.
-4. After a minute or two the site is live at `https://<user>.github.io/<repo>/`.
+1. Extract the ZIP. Open the extracted folder and upload its contents to the top level of your GitHub repository. You should see `index.html`, `arivu.css`, and the images beside each other in the repository.
+2. Commit the files to the branch you use for publishing.
+3. Open **Settings → Pages**. Select **Deploy from a branch**, choose that branch and **/ (root)**, and save.
+4. Once the deployment completes, use **Visit site** on the Pages settings screen to view the website.
 
 ## Custom domain (Porkbun)
 
@@ -55,3 +47,7 @@ The Open Graph image is `arivu-social.jpg`. The canonical URL and social metadat
 Contact links use `info@thearivuinitiative.org`. The map loads only when requested. The direct Google Maps link remains available independently of JavaScript.
 
 Host Grotesk is self-hosted. Its SIL Open Font License is in `host-grotesk-OFL.txt`.
+
+## Question form
+
+After publishing, submit the form once and open the activation email from FormSubmit at info@thearivuinitiative.org. Confirm the form, then send a test question to verify delivery.
