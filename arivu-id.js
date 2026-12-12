@@ -9,6 +9,7 @@ const callback=new URLSearchParams(location.hash.slice(1));
 const callbackType=callback.get('type');
 const callbackError=callback.get('error_code')||callback.get('error');
 const hasCallback=callback.has('access_token')&&callback.has('refresh_token');
+if(hasCallback||callbackError)history.replaceState(null,'',location.pathname);
 let verifyMode='signup';
 function openVerify(mode,email=''){
  verifyMode=mode;show('auth',false);show('email-verify',true);$('verify-email').value=email;$('verify-code').value='';
@@ -93,7 +94,7 @@ async function init(){
  $('verify-back').onclick=()=>{show('email-verify',false);show('auth',true);$('verify-code').value='';$('verify-email').value='';status('Sign in or create an account.');};
  $('verify-resend').onclick=run(async()=>{if(!$('verify-email').reportValidity())return;const email=$('verify-email').value.trim();if(verifyMode==='recovery')checked(await client.auth.resetPasswordForEmail(email,{redirectTo:redirect}));else checked(await client.auth.resend({type:'signup',email,options:{emailRedirectTo:redirect}}));status('Check your newest email for a verification code or link.');});
  $('verify-form').onsubmit=run(async()=>{const result=checked(await client.auth.verifyOtp({email:$('verify-email').value.trim(),token:$('verify-code').value.trim(),type:verifyMode==='recovery'?'recovery':'signup'}));$('verify-code').value='';if(!result.session)throw Error('No session returned. Please try again.');recovering=verifyMode==='recovery';await refresh();if(!recovering)status('Email verified.');});
- $('recover-form').onsubmit=run(async()=>{checked(await client.auth.updateUser({password:$('new-password').value}));recovering=false;try{await client.auth.signOut({scope:'global'});}finally{clear();show('emergency-logout',false);show('auth',true);status('Password updated. Sign in again.');}});
+ $('recover-form').onsubmit=run(async()=>{checked(await client.auth.updateUser({password:$('new-password').value}));recovering=false;try{checked(await client.auth.signOut({scope:'global'}));}finally{try{sessionStorage.removeItem('arivu-language');}catch{}clear();location.replace(location.pathname+'?password-updated=1');}});
  $('logout').onclick=run(async()=>{await endSession();});
  $('refresh').onclick=run(refresh);
  $('retry-dashboard').onclick=run(async()=>{try{await refresh();}catch(error){show('retry-dashboard',true);throw error;}});
@@ -108,7 +109,7 @@ async function init(){
  $('upload-form').onsubmit=run(async()=>{const f=$('file').files[0];if(!f||f.size>26214400)throw Error('Choose a file no larger than 25 MB.');const safe=f.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,120)||'work';checked(await client.storage.from('arivu-work').upload(user.id+'/'+crypto.randomUUID()+'-'+safe,f,{upsert:false,contentType:'application/octet-stream'}));$('file').value='';await files();status('File saved.');});
  addEventListener('pagehide',()=>clear());addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  $('login-fields').disabled=false;
- if(hasCallback||callbackError){history.replaceState(null,'',location.pathname);if(callbackError){show('auth',true);status('This email link is invalid or already used. Request a new email, or sign in if already verified.');return;}try{checked(await client.auth.setSession({access_token:callback.get('access_token'),refresh_token:callback.get('refresh_token')}));recovering=callbackType==='recovery';}catch(error){show('auth',true);status('This email link is invalid or already used. Request a new email, or sign in if already verified.');return;}}
- try{await refresh();if(hasCallback&&!recovering)status('Email verified.');}catch(error){show('auth',false);show('emergency-logout',true);show('retry-dashboard',true);status('Account dashboard could not load. Use Retry dashboard or End this session.');}
+ if(hasCallback||callbackError){if(callbackError){show('auth',true);status('This email link is invalid or already used. Request a new email, or sign in if already verified.');return;}try{checked(await client.auth.setSession({access_token:callback.get('access_token'),refresh_token:callback.get('refresh_token')}));recovering=callbackType==='recovery';}catch(error){show('auth',true);status('This email link is invalid or already used. Request a new email, or sign in if already verified.');return;}}
+ try{await refresh();if(hasCallback&&!recovering)status('Email verified.');else if(new URLSearchParams(location.search).get('password-updated')==='1'){history.replaceState(null,'',location.pathname);status('Password updated. Sign in again.');}}catch(error){show('auth',false);show('emergency-logout',true);show('retry-dashboard',true);status('Account dashboard could not load. Use Retry dashboard or End this session.');}
 }
 init().catch(()=>{show('auth',true);$('login-fields').disabled=true;status('Account service could not load. Check your internet connection, disable any script blocker for this page, or reload.');show('retry-connection',true);}).finally(()=>{delete $('status').dataset.busy;$('status').removeAttribute('aria-busy');});
