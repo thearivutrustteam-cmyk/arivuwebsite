@@ -4,7 +4,7 @@ let students=[],studentOffset=0;
 let client,user,member,recovering=false,busy=false,idleTimer;
 const redirect=location.origin+location.pathname;
 const checked=r=>{if(r.error)throw r.error;return r.data};
-const run=fn=>async e=>{e?.preventDefault();if(busy)return;busy=true;try{await fn()}catch(err){status(!navigator.onLine?'You are offline. Reconnect to save or retrieve your work.':document.documentElement.lang==='en'?(err.message||'Request failed. Try again.'):'Request failed. Try again.')}finally{busy=false}};
+const run=fn=>async e=>{e?.preventDefault();if(busy)return;busy=true;const trigger=e?.submitter||e?.currentTarget;const indicator=trigger?.tagName==='BUTTON'?trigger:$('status');indicator.dataset.busy='true';indicator.setAttribute('aria-busy','true');try{await fn()}catch(err){status(!navigator.onLine?'You are offline. Reconnect to save or retrieve your work.':document.documentElement.lang==='en'?(err.message||'Request failed. Try again.'):'Request failed. Try again.')}finally{busy=false;delete indicator.dataset.busy;indicator.removeAttribute('aria-busy')}};
 function clear(){for(const id of ['auth','member','work','staff','recovery'])show(id,false);$('notes').value='';$('files').replaceChildren();$('pair-code').textContent='';$('password').value='';$('new-password').value='';$('file').value='';$('staff-code').value='';$('member-id').textContent='';$('member-state').textContent='';$('student-list').replaceChildren();students=[];studentOffset=0;user=null;member=null;}
 async function refresh(){
  clear();
@@ -53,12 +53,12 @@ function resetIdle(){
 }
 async function endSession(message='Signed out.'){
  clearTimeout(idleTimer);recovering=false;clear();show('emergency-logout',false);$('email').value='';
- try{await client.auth.signOut({scope:'local'});}finally{location.replace(location.pathname);}
+ try{await client.auth.signOut({scope:'local'});}finally{try{sessionStorage.removeItem('arivu-language');}catch{}location.replace(location.pathname);}
 }
 async function init(){
  ({url,key,enabled,publicRegistration}=await import('./arivu-id-config.js?v=20261212-4'));
  if(!enabled||!url||!key){status('Sign-in is not configured. Contact Arivu staff.');return;}
- status('Connecting to Arivu ID…');
+ status('Connecting to Arivu ID…');$('status').dataset.busy='true';$('status').setAttribute('aria-busy','true');
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm').catch(async()=>{await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://unpkg.com/@supabase/supabase-js@2.49.4/dist/umd/supabase.js';script.onload=resolve;script.onerror=reject;document.head.append(script);});if(!window.supabase?.createClient)throw Error('Account library unavailable');return window.supabase;});
  client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true}});
  show('signup',publicRegistration);show('reset',publicRegistration);$('emergency-logout').onclick=()=>endSession();
@@ -83,4 +83,4 @@ async function init(){
  await refresh();
  $('login-fields').disabled=false;
 }
-init().catch(()=>{show('auth',true);$('login-fields').disabled=true;status('Account service could not load. Check your internet connection, disable any script blocker for this page, or reload.');});
+init().catch(()=>{show('auth',true);$('login-fields').disabled=true;status('Account service could not load. Check your internet connection, disable any script blocker for this page, or reload.');}).finally(()=>{delete $('status').dataset.busy;$('status').removeAttribute('aria-busy');});
