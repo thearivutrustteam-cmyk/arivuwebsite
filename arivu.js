@@ -1,3 +1,5 @@
+const tr=s=>window.arivuT?.(s)??s;
+function setCopy(el,s){el.dataset.arivuText=s;el.textContent=tr(s);}
 const header = document.querySelector('.site-header');
 const menu = document.querySelector('.menu-toggle');
 const nav = document.querySelector('#site-nav');
@@ -59,17 +61,20 @@ function loadMap() {
   iframe.referrerPolicy = 'no-referrer-when-downgrade';
   iframe.allowFullscreen = true;
   iframe.hidden = true;
-  mapStatus.textContent = 'Loading map…';
+  setCopy(mapStatus,'Loading map…');
+  mapToggle.dataset.busy='true';mapToggle.setAttribute('aria-busy','true');
   mapStatus.dataset.loading = '';
 
   const timeout = window.setTimeout(() => {
     delete mapStatus.dataset.loading;
-    mapStatus.textContent = 'The map is taking longer than expected. You can open it in Google Maps.';
+    setCopy(mapStatus,'The map is taking longer than expected. You can open it in Google Maps.');
+    delete mapToggle.dataset.busy;mapToggle.removeAttribute('aria-busy');
   }, 8000);
 
   iframe.addEventListener('load', () => {
     window.clearTimeout(timeout);
     mapStatus.hidden = true;
+    delete mapToggle.dataset.busy;mapToggle.removeAttribute('aria-busy');
     iframe.hidden = false;
   }, { once: true });
 
@@ -80,7 +85,7 @@ function loadMap() {
 mapToggle.addEventListener('click', () => {
   const open = mapRegion.hidden;
   mapRegion.hidden = !open;
-  mapToggle.textContent = open ? 'Hide map' : 'Show map';
+  setCopy(mapToggle,open ? 'Hide map' : 'Show map');
   mapToggle.setAttribute('aria-expanded', String(open));
 
   if (open && !mapRequested) {
@@ -95,13 +100,16 @@ const playback = document.querySelector('#map-playback');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let userPaused = false;
 let inView = false;
+const filmLoading=document.querySelector('#film-loading');
+if(filmLoading){for(const ev of ['waiting','stalled','loadstart'])film.addEventListener(ev,()=>{if(!film.paused)filmLoading.hidden=false;});for(const ev of ['playing','canplay','pause','ended','error'])film.addEventListener(ev,()=>filmLoading.hidden=true);}
 
 function updatePlaybackLabel() {
-  playback.textContent = film.ended ? 'Replay map' : film.paused ? 'Play map' : 'Pause map';
+  setCopy(playback,film.ended ? 'Replay map' : film.paused ? 'Play map' : 'Pause map');
 }
 
 function playFilm() {
-  film.play().catch(updatePlaybackLabel);
+  if(filmLoading&&film.readyState<3)filmLoading.hidden=false;
+  film.play().catch(()=>{if(filmLoading)filmLoading.hidden=true;updatePlaybackLabel();});
 }
 
 playback.addEventListener('click', () => {
@@ -150,9 +158,9 @@ questionForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (sendQuestion.disabled) return;
   sendQuestion.disabled = true;
-  sendQuestion.textContent = 'Sending…';
+  setCopy(sendQuestion,'Sending…');sendQuestion.dataset.busy='true';sendQuestion.setAttribute('aria-busy','true');
   draftLink.hidden = true;
-  questionStatus.textContent = '';
+  setCopy(questionStatus,'');
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 12000);
   try {
@@ -166,13 +174,13 @@ questionForm.addEventListener('submit', async event => {
     const result = await response.json();
     if (result.success !== true && result.success !== 'true') throw new Error('Submission unconfirmed');
     questionForm.reset();
-    questionStatus.textContent = 'Thanks for your question. We’ll reply to the email address you provided.';
+    setCopy(questionStatus,'Thanks for your question. We’ll reply to the email address you provided.');
   } catch {
-    questionStatus.textContent = 'We couldn’t confirm your submission. Your question is still here. Open it in your email app to send it directly, or try again later.';
+    setCopy(questionStatus,'We couldn’t confirm your submission. Your question is still here. Open it in your email app to send it directly, or try again later.');
     draftLink.hidden = false;
   } finally {
     window.clearTimeout(timeout);
     sendQuestion.disabled = false;
-    sendQuestion.textContent = 'Send question';
+    setCopy(sendQuestion,'Send question');delete sendQuestion.dataset.busy;sendQuestion.removeAttribute('aria-busy');
   }
 });
