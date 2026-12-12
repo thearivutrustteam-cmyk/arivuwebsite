@@ -21,10 +21,12 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="preload" href="host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="arivu.css">
-  <script src="arivu.js" defer></script>
+  <link rel="stylesheet" href="arivu.css?v=6">
+  <script src="arivu-language.js?v=6" defer></script>
+  <script src="arivu.js?v=6" defer></script>
 </head>
 <body id="top">
+  <dialog id="language-dialog" aria-labelledby="language-title"><h2 id="language-title">Choose your language</h2><p class="language-subtitle"><span lang="ta">மொழியைத் தேர்ந்தெடுக்கவும்</span><br><span lang="si">භාෂාව තෝරන්න</span></p><div class="language-options"><button type="button" data-lang="en" lang="en">English <small>EN</small></button><button type="button" data-lang="ta" lang="ta">தமிழ் <small>TA</small></button><button type="button" data-lang="si" lang="si">සිංහල <small>SI</small></button></div></dialog>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="container header-row">
@@ -38,6 +40,7 @@
         <a class="nav-link" href="#pilot">Manipay pilot</a>
         <a class="nav-link" href="#contact">Get in touch</a>
         <a class="nav-link" href="arivu-id.html">Arivu ID</a>
+        <button class="language-trigger" type="button" id="language-switch" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>Language</span></button>
         <a class="button button-primary" href="https://www.gofundme.com/f/help-underpriviledged-tamil-students-access-the-internet" target="_blank" rel="noopener noreferrer" title="Opens in a new tab" aria-label="Donate (opens in a new tab)">Donate</a>
       </nav>
     </div>
@@ -125,6 +128,7 @@
             <video id="network-video" muted playsinline controls preload="none" width="720" height="1280" poster="network-map.jpg" aria-label="Satellite map connecting Manipay, Pandatharippu, and Mullaitivu">
               <source src="network-map.mp4" type="video/mp4">
             </video>
+            <div id="film-loading" class="film-loading" hidden role="status" aria-label="Loading…"><span class="arivu-spinner" aria-hidden="true"></span></div>
             <button class="button button-outline" type="button" id="map-playback" aria-controls="network-video" hidden>Play map</button>
           </div>
           <figcaption class="film-caption"><span>From Manipay Library to the communities we hope to reach next.</span></figcaption>
