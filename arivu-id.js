@@ -1,10 +1,11 @@
 let url,key,enabled,publicRegistration=false;
-const $=id=>document.getElementById(id), show=(id,yes)=>{$(id).hidden=!yes}, status=s=>{$('status').textContent=s};
+const $=id=>document.getElementById(id), show=(id,yes)=>{$(id).hidden=!yes}, t=s=>window.arivuT?window.arivuT(s):s, status=s=>{const el=$('status');el.dataset.arivuText=s;el.textContent=t(s);};
+let students=[],studentOffset=0;
 let client,user,member,recovering=false,busy=false,idleTimer;
 const redirect=location.origin+location.pathname;
 const checked=r=>{if(r.error)throw r.error;return r.data};
-const run=fn=>async e=>{e?.preventDefault();if(busy)return;busy=true;try{await fn()}catch(err){status(err.message||'Request failed. Try again.')}finally{busy=false}};
-function clear(){for(const id of ['auth','member','work','staff','recovery'])show(id,false);$('notes').value='';$('files').replaceChildren();$('pair-code').textContent='';$('password').value='';$('new-password').value='';$('file').value='';$('staff-code').value='';$('member-id').textContent='';$('member-state').textContent='';user=null;member=null;}
+const run=fn=>async e=>{e?.preventDefault();if(busy)return;busy=true;try{await fn()}catch(err){status(!navigator.onLine?'You are offline. Reconnect to save or retrieve your work.':document.documentElement.lang==='en'?(err.message||'Request failed. Try again.'):'Request failed. Try again.')}finally{busy=false}};
+function clear(){for(const id of ['auth','member','work','staff','recovery'])show(id,false);$('notes').value='';$('files').replaceChildren();$('pair-code').textContent='';$('password').value='';$('new-password').value='';$('file').value='';$('staff-code').value='';$('member-id').textContent='';$('member-state').textContent='';$('student-list').replaceChildren();students=[];studentOffset=0;user=null;member=null;}
 async function refresh(){
  clear();
  if(recovering){show('emergency-logout',true);resetIdle();show('recovery',true);return}
@@ -14,25 +15,37 @@ async function refresh(){
  user=checked(await client.auth.getUser()).user;
  checked(await client.rpc('arivu_join'));
  member=checked(await client.from('arivu_members').select('arivu_id,state').single());
- $('member-id').textContent=member.arivu_id;$('member-state').textContent=member.state;
+ $('member-id').textContent=member.arivu_id;$('member-state').dataset.arivuText=member.state;$('member-state').textContent=t(member.state);
  $('pair').disabled=member.state==='suspended';show('member',true);
- show('staff',checked(await client.rpc('arivu_is_staff')));
+ const staff=checked(await client.rpc('arivu_is_staff'));show('staff',staff);if(staff)await loadStudents();
  if(member.state==='active'){
  const saved=checked(await client.from('arivu_progress').select('notes').maybeSingle());
  $('notes').value=saved?.notes||'';show('work',true);await files();
  }
- status(member.state==='active'?'Signed in. Save your work before leaving.':'Membership: '+member.state);
+ status(member.state==='active'?'Signed in. Save your work before leaving.':member.state);
 }
 async function files(){
  const list=checked(await client.storage.from('arivu-work').list(user.id,{limit:100}));
  $('files').replaceChildren();
  for(const item of list){if(!item.id)continue;const li=document.createElement('li');const name=item.name.slice(37);
  li.append(document.createTextNode(name+' '));
- for(const action of ['Download','Delete']){const b=document.createElement('button');b.className='button button-outline';b.textContent=action;b.onclick=run(async()=>{
+ for(const action of ['Download','Delete']){const b=document.createElement('button');b.className='button button-outline';b.dataset.arivuText=action;b.textContent=t(action);b.onclick=run(async()=>{
  const path=user.id+'/'+item.name;
- if(action==='Delete'){if(!confirm('Delete this saved file?'))return;checked(await client.storage.from('arivu-work').remove([path]));await files();status('File deleted.')}
+ if(action==='Delete'){if(!confirm(t('Delete this saved file?')))return;checked(await client.storage.from('arivu-work').remove([path]));await files();status('File deleted.')}
  else{const blob=checked(await client.storage.from('arivu-work').download(path));const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);}
  });li.append(b);} $('files').append(li);}
+}
+async function loadStudents(){
+ students=checked(await client.rpc('arivu_staff_list',{page_offset:studentOffset}));
+ renderStudents();
+}
+function renderStudents(){
+ const list=$('student-list');list.replaceChildren();
+ if(!students.length){const li=document.createElement('li');li.textContent=t('No members on this page.');list.append(li);}
+ for(const m of students){const li=document.createElement('li'),label=document.createElement('span');label.textContent=m.arivu_id+' · '+t(m.state);li.append(label);
+ if(m.state==='active'||m.state==='suspended'){const b=document.createElement('button');b.type='button';b.className='button button-outline';b.textContent=t(m.state==='active'?'Suspend':'Restore');b.onclick=run(async()=>{if(!confirm(t('Confirm membership change?')))return;checked(await client.rpc('arivu_staff_state',{target_id:m.arivu_id,new_state:m.state==='active'?'suspended':'active'}));await loadStudents();status('Membership updated.');});li.append(b);}
+ list.append(li);}
+ $('students-prev').disabled=studentOffset===0;$('students-next').disabled=students.length<100;
 }
 function resetIdle(){
  clearTimeout(idleTimer);
@@ -43,7 +56,7 @@ async function endSession(message='Signed out.'){
  try{await client.auth.signOut({scope:'local'});}finally{location.replace(location.pathname);}
 }
 async function init(){
- ({url,key,enabled,publicRegistration}=await import('./arivu-id-config.js?v=20261212-3'));
+ ({url,key,enabled,publicRegistration}=await import('./arivu-id-config.js?v=20261212-4'));
  if(!enabled||!url||!key){status('Sign-in is not configured. Contact Arivu staff.');return;}
  status('Connecting to Arivu ID…');
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm').catch(async()=>{await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://unpkg.com/@supabase/supabase-js@2.49.4/dist/umd/supabase.js';script.onload=resolve;script.onerror=reject;document.head.append(script);});if(!window.supabase?.createClient)throw Error('Account library unavailable');return window.supabase;});
@@ -57,8 +70,13 @@ async function init(){
  $('recover-form').onsubmit=run(async()=>{checked(await client.auth.updateUser({password:$('new-password').value}));recovering=false;checked(await client.auth.signOut());clear();show('auth',true);status('Password updated. Sign in again.');});
  $('logout').onclick=run(async()=>{await endSession();});
  $('refresh').onclick=run(refresh);
- $('pair').onclick=run(async()=>{$('pair-code').textContent=checked(await client.rpc('arivu_pair'))+' (valid for 10 minutes, single use)';});
- $('staff-form').onsubmit=run(async()=>{const id=checked(await client.rpc('arivu_redeem',{pair_code:$('staff-code').value.trim()}));$('staff-code').value='';status('Approved '+id);});
+ $('pair').onclick=run(async()=>{$('pair-code').textContent=checked(await client.rpc('arivu_pair'))+' ('+t('Valid for 10 minutes, single use')+')';});
+ $('staff-form').onsubmit=run(async()=>{const id=checked(await client.rpc('arivu_redeem',{pair_code:$('staff-code').value.trim()}));$('staff-code').value='';await loadStudents();status('Membership approved.');});
+ $('students-refresh').onclick=run(loadStudents);
+ $('students-prev').onclick=run(async()=>{studentOffset=Math.max(0,studentOffset-100);await loadStudents();});
+ $('students-next').onclick=run(async()=>{studentOffset+=100;await loadStudents();});
+ addEventListener('arivu-language-change',()=>{if(!$('staff').hidden)renderStudents();});
+ addEventListener('offline',()=>status('You are offline. Reconnect to save or retrieve your work.'));
  $('notes-form').onsubmit=run(async()=>{checked(await client.from('arivu_progress').upsert({user_id:user.id,notes:$('notes').value,updated_at:new Date().toISOString()}));status('Learning notes saved.');});
  $('upload-form').onsubmit=run(async()=>{const f=$('file').files[0];if(!f||f.size>26214400)throw Error('Choose a file no larger than 25 MB.');const safe=f.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,120)||'work';checked(await client.storage.from('arivu-work').upload(user.id+'/'+crypto.randomUUID()+'-'+safe,f,{upsert:false,contentType:'application/octet-stream'}));$('file').value='';await files();status('File saved.');});
  addEventListener('pagehide',()=>clear());addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
