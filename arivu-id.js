@@ -1,15 +1,16 @@
-import {url,key,enabled} from './arivu-id-config.js';
+import {url,key,enabled,publicRegistration} from './arivu-id-config.js';
 const $=id=>document.getElementById(id), show=(id,yes)=>{$(id).hidden=!yes}, status=s=>{$('status').textContent=s};
-let client,user,member,recovering=false,busy=false;
+let client,user,member,recovering=false,busy=false,idleTimer;
 const redirect=location.origin+location.pathname;
 const checked=r=>{if(r.error)throw r.error;return r.data};
 const run=fn=>async e=>{e?.preventDefault();if(busy)return;busy=true;try{await fn()}catch(err){status(err.message||'Request failed. Try again.')}finally{busy=false}};
 function clear(){for(const id of ['auth','member','work','staff','recovery'])show(id,false);$('notes').value='';$('files').replaceChildren();$('pair-code').textContent='';$('password').value='';$('new-password').value='';$('file').value='';$('staff-code').value='';$('member-id').textContent='';$('member-state').textContent='';user=null;member=null;}
 async function refresh(){
  clear();
- if(recovering){show('recovery',true);return}
+ if(recovering){show('emergency-logout',true);resetIdle();show('recovery',true);return}
  const session=checked(await client.auth.getSession()).session;
- if(!session){show('auth',true);status('Sign in or create an account.');return}
+ if(!session){show('emergency-logout',false);show('auth',true);status(publicRegistration?'Sign in or create an account.':'Private pilot: sign in with a staff-provisioned account.');return}
+ show('emergency-logout',true);resetIdle();
  user=checked(await client.auth.getUser()).user;
  checked(await client.rpc('arivu_join'));
  member=checked(await client.from('arivu_members').select('arivu_id,state').single());
@@ -33,16 +34,26 @@ async function files(){
  else{const blob=checked(await client.storage.from('arivu-work').download(path));const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);}
  });li.append(b);} $('files').append(li);}
 }
+function resetIdle(){
+ clearTimeout(idleTimer);
+ if(!$('emergency-logout').hidden)idleTimer=setTimeout(()=>endSession('Signed out after 15 minutes of inactivity.'),15*60*1000);
+}
+async function endSession(message='Signed out.'){
+ clearTimeout(idleTimer);recovering=false;clear();show('emergency-logout',false);$('email').value='';
+ try{await client.auth.signOut({scope:'local'});}finally{location.replace(location.pathname);}
+}
 async function init(){
  if(!enabled||!url||!key)return;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true}});
- client.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY')recovering=true;if(event==='SIGNED_OUT'){recovering=false;clear();show('auth',true);status('Signed out.');}if(event==='PASSWORD_RECOVERY'||event==='INITIAL_SESSION')setTimeout(()=>refresh().catch(e=>status(e.message)),0);});
+ show('signup',publicRegistration);show('reset',publicRegistration);$('emergency-logout').onclick=()=>endSession();
+ for(const event of ['pointerdown','keydown','touchstart'])addEventListener(event,resetIdle,{passive:true});
+ client.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY')recovering=true;if(event==='SIGNED_OUT'){recovering=false;clearTimeout(idleTimer);clear();show('emergency-logout',false);show('auth',true);status('Signed out.');}if(event==='PASSWORD_RECOVERY'||event==='INITIAL_SESSION')setTimeout(()=>refresh().catch(e=>status(e.message)),0);});
  $('login').onsubmit=run(async()=>{checked(await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value}));$('password').value='';await refresh();});
- $('signup').onclick=run(async()=>{if(!$('login').reportValidity())return;const result=checked(await client.auth.signUp({email:$('email').value.trim(),password:$('password').value,options:{emailRedirectTo:redirect}}));$('password').value='';if(result.session)await refresh();else status('Check your email for a confirmation link, then sign in.');});
- $('reset').onclick=run(async()=>{if(!$('email').reportValidity())return;checked(await client.auth.resetPasswordForEmail($('email').value.trim(),{redirectTo:redirect}));status('If an account exists, check your email for recovery instructions.');});
+ $('signup').onclick=run(async()=>{if(!publicRegistration||!$('login').reportValidity())return;const result=checked(await client.auth.signUp({email:$('email').value.trim(),password:$('password').value,options:{emailRedirectTo:redirect}}));$('password').value='';if(result.session)await refresh();else status('Check your email for a confirmation link, then sign in.');});
+ $('reset').onclick=run(async()=>{if(!publicRegistration||!$('email').reportValidity())return;checked(await client.auth.resetPasswordForEmail($('email').value.trim(),{redirectTo:redirect}));status('If an account exists, check your email for recovery instructions.');});
  $('recover-form').onsubmit=run(async()=>{checked(await client.auth.updateUser({password:$('new-password').value}));recovering=false;checked(await client.auth.signOut());clear();show('auth',true);status('Password updated. Sign in again.');});
- $('logout').onclick=run(async()=>{checked(await client.auth.signOut());clear();$('email').value='';show('auth',true);status('Signed out.');});
+ $('logout').onclick=run(async()=>{await endSession();});
  $('refresh').onclick=run(refresh);
  $('pair').onclick=run(async()=>{$('pair-code').textContent=checked(await client.rpc('arivu_pair'))+' (valid for 10 minutes, single use)';});
  $('staff-form').onsubmit=run(async()=>{const id=checked(await client.rpc('arivu_redeem',{pair_code:$('staff-code').value.trim()}));$('staff-code').value='';status('Approved '+id);});
