@@ -4,14 +4,25 @@ let students=[],studentOffset=0;
 let client,user,member,recovering=false,busy=false,idleTimer;
 const withTimeout=(promise,ms=15000)=>{let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Connection timed out. Please try again.')),ms)})]).finally(()=>clearTimeout(timer));};
 const fetchTimed=(input,options={})=>{const controller=new AbortController();const relay=()=>controller.abort();if(options.signal?.aborted)relay();else options.signal?.addEventListener('abort',relay,{once:true});const timer=setTimeout(()=>controller.abort(),20000);return fetch(input,{...options,signal:controller.signal}).finally(()=>{clearTimeout(timer);options.signal?.removeEventListener('abort',relay);});};
-const redirect=location.origin+location.pathname;
+const redirect='https://thearivuinitiative.org/arivu-id.html';
+const callback=new URLSearchParams(location.hash.slice(1));
+const callbackType=callback.get('type');
+const callbackError=callback.get('error_code')||callback.get('error');
+const hasCallback=callback.has('access_token')&&callback.has('refresh_token');
+let verifyMode='signup';
+function openVerify(mode,email=''){
+ verifyMode=mode;show('auth',false);show('email-verify',true);$('verify-email').value=email;$('verify-code').value='';
+ $('verify-title').dataset.arivuText=mode==='recovery'?'Verify password reset':'Verify your email';$('verify-title').textContent=t($('verify-title').dataset.arivuText);
+ status('Check your newest email for a verification code or link.');
+}
 const checked=r=>{if(r.error)throw r.error;return r.data};
 const run=fn=>async e=>{e?.preventDefault();if(busy)return;busy=true;const trigger=e?.submitter||e?.currentTarget;const indicator=trigger?.tagName==='BUTTON'?trigger:$('status');indicator.dataset.busy='true';indicator.setAttribute('aria-busy','true');try{await fn()}catch(err){status(!navigator.onLine?'You are offline. Reconnect to save or retrieve your work.':document.documentElement.lang==='en'?(err.message||'Request failed. Try again.'):'Request failed. Try again.')}finally{busy=false;delete indicator.dataset.busy;indicator.removeAttribute('aria-busy')}};
-function clear(){for(const id of ['auth','member','work','staff','recovery','retry-dashboard'])show(id,false);$('notes').value='';$('files').replaceChildren();$('pair-code').textContent='';$('password').value='';$('new-password').value='';$('file').value='';$('staff-code').value='';$('member-id').textContent='';$('member-state').textContent='';$('student-list').replaceChildren();students=[];studentOffset=0;user=null;member=null;}
+function clear(){for(const id of ['auth','member','work','staff','recovery','retry-dashboard','email-verify'])show(id,false);$('verify-code').value='';$('verify-email').value='';$('notes').value='';$('files').replaceChildren();$('pair-code').textContent='';$('password').value='';$('new-password').value='';$('file').value='';$('staff-code').value='';$('member-id').textContent='';$('member-state').textContent='';$('student-list').replaceChildren();students=[];studentOffset=0;user=null;member=null;}
 async function refresh(){
  clear();
- if(recovering){show('emergency-logout',true);resetIdle();show('recovery',true);return}
  const session=checked(await client.auth.getSession()).session;
+ if(recovering&&session){show('emergency-logout',true);resetIdle();show('recovery',true);status('Choose a new password');return}
+ recovering=false;
  if(!session){show('emergency-logout',false);show('auth',true);status(publicRegistration?'Sign in or create an account.':'Private pilot: sign in with a staff-provisioned account.');return}
  show('emergency-logout',true);resetIdle();
  user=checked(await client.auth.getUser()).user;
@@ -59,14 +70,14 @@ async function endSession(message='Signed out.'){
  try{await client.auth.signOut({scope:'local'});}finally{try{sessionStorage.removeItem('arivu-language');}catch{}location.replace(location.pathname);}
 }
 async function init(){
- ({url,key,enabled,publicRegistration}=await import('./arivu-id-config.js?v=20261212-8'));
+ ({url,key,enabled,publicRegistration}=await import('./arivu-id-config.js?v=20261212-9'));
  if(!enabled||!url||!key){status('Sign-in is not configured. Contact Arivu staff.');return;}
  status('Connecting to Arivu ID…');$('status').dataset.busy='true';$('status').setAttribute('aria-busy','true');
  const {createClient}=await withTimeout(import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm'),8000).catch(async()=>{await withTimeout(new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://unpkg.com/@supabase/supabase-js@2.49.4/dist/umd/supabase.js';script.onload=resolve;script.onerror=reject;document.head.append(script);}),8000);if(!window.supabase?.createClient)throw Error('Account library unavailable');return window.supabase;});
- client=createClient(url,key,{global:{fetch:fetchTimed},auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true}});
+ client=createClient(url,key,{global:{fetch:fetchTimed},auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
  show('signup',publicRegistration);show('reset',publicRegistration);$('emergency-logout').onclick=()=>endSession();
  for(const event of ['pointerdown','keydown','touchstart'])addEventListener(event,resetIdle,{passive:true});
- client.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY')recovering=true;if(event==='SIGNED_OUT'){recovering=false;clearTimeout(idleTimer);clear();show('emergency-logout',false);show('auth',true);status('Signed out.');}if(event==='PASSWORD_RECOVERY')setTimeout(()=>refresh().catch(e=>status(e.message)),0);});
+ client.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY')recovering=true;if(event==='SIGNED_OUT'){recovering=false;clearTimeout(idleTimer);clear();show('emergency-logout',false);show('auth',true);status('Signed out.');}});
  $('login').onsubmit=run(async()=>{
  const button=$('login').querySelector('button[type=submit]');button.disabled=true;status('Signing in…');
  try{
@@ -74,11 +85,15 @@ async function init(){
  if(!result.session)throw Error('No session returned. Please try again.');
  $('password').value='';
  try{await refresh();}catch(error){show('auth',false);show('emergency-logout',true);resetIdle();status('Signed in, but the account dashboard could not load. Use Retry dashboard or End this session.');show('retry-dashboard',true);}
- }catch(error){show('auth',true);$('password').value='';throw error;}finally{button.disabled=false;}
+ }catch(error){show('auth',true);$('password').value='';if(error.code==='email_not_confirmed'){openVerify('signup',$('email').value.trim());return;}throw error;}finally{button.disabled=false;}
  });
- $('signup').onclick=run(async()=>{if(!publicRegistration||!$('login').reportValidity())return;if($('password').value.length<12){status('Use a password with at least 12 characters.');return;}status('Creating your account…');const response=await client.auth.signUp({email:$('email').value.trim(),password:$('password').value,options:{emailRedirectTo:redirect}});$('password').value='';if(response.error){if(/email address not authorized|error sending confirmation email|email rate limit|over_email_send_rate_limit/i.test(response.error.message+' '+response.error.code)){status('Verification email could not be sent. Contact Arivu staff for help.');return;}throw response.error;}if(response.data.session)await refresh();else status('Check your email for a confirmation link, then sign in.');});
- $('reset').onclick=run(async()=>{if(!publicRegistration||!$('email').reportValidity())return;checked(await client.auth.resetPasswordForEmail($('email').value.trim(),{redirectTo:redirect}));status('If an account exists, check your email for recovery instructions.');});
- $('recover-form').onsubmit=run(async()=>{checked(await client.auth.updateUser({password:$('new-password').value}));recovering=false;checked(await client.auth.signOut());clear();show('auth',true);status('Password updated. Sign in again.');});
+ $('signup').onclick=run(async()=>{if(!publicRegistration||!$('login').reportValidity())return;if($('password').value.length<12){status('Use a password with at least 12 characters.');return;}status('Creating your account…');const response=await client.auth.signUp({email:$('email').value.trim(),password:$('password').value,options:{emailRedirectTo:redirect}});$('password').value='';if(response.error){if(/email address not authorized|error sending confirmation email|email rate limit|over_email_send_rate_limit/i.test(response.error.message+' '+response.error.code)){status('Verification email could not be sent. Contact Arivu staff for help.');return;}throw response.error;}if(response.data.session)await refresh();else openVerify('signup',$('email').value.trim());});
+ $('reset').onclick=run(async()=>{if(!publicRegistration||!$('email').reportValidity())return;checked(await client.auth.resetPasswordForEmail($('email').value.trim(),{redirectTo:redirect}));openVerify('recovery',$('email').value.trim());});
+ $('verify-open').onclick=()=>openVerify('signup',$('email').value.trim());
+ $('verify-back').onclick=()=>{show('email-verify',false);show('auth',true);$('verify-code').value='';$('verify-email').value='';status('Sign in or create an account.');};
+ $('verify-resend').onclick=run(async()=>{if(!$('verify-email').reportValidity())return;const email=$('verify-email').value.trim();if(verifyMode==='recovery')checked(await client.auth.resetPasswordForEmail(email,{redirectTo:redirect}));else checked(await client.auth.resend({type:'signup',email,options:{emailRedirectTo:redirect}}));status('Check your newest email for a verification code or link.');});
+ $('verify-form').onsubmit=run(async()=>{const result=checked(await client.auth.verifyOtp({email:$('verify-email').value.trim(),token:$('verify-code').value.trim(),type:verifyMode==='recovery'?'recovery':'signup'}));$('verify-code').value='';if(!result.session)throw Error('No session returned. Please try again.');recovering=verifyMode==='recovery';await refresh();if(!recovering)status('Email verified.');});
+ $('recover-form').onsubmit=run(async()=>{checked(await client.auth.updateUser({password:$('new-password').value}));recovering=false;try{await client.auth.signOut({scope:'global'});}finally{clear();show('emergency-logout',false);show('auth',true);status('Password updated. Sign in again.');}});
  $('logout').onclick=run(async()=>{await endSession();});
  $('refresh').onclick=run(refresh);
  $('retry-dashboard').onclick=run(async()=>{try{await refresh();}catch(error){show('retry-dashboard',true);throw error;}});
@@ -93,6 +108,7 @@ async function init(){
  $('upload-form').onsubmit=run(async()=>{const f=$('file').files[0];if(!f||f.size>26214400)throw Error('Choose a file no larger than 25 MB.');const safe=f.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,120)||'work';checked(await client.storage.from('arivu-work').upload(user.id+'/'+crypto.randomUUID()+'-'+safe,f,{upsert:false,contentType:'application/octet-stream'}));$('file').value='';await files();status('File saved.');});
  addEventListener('pagehide',()=>clear());addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  $('login-fields').disabled=false;
- try{await refresh();}catch(error){show('auth',false);show('emergency-logout',true);show('retry-dashboard',true);status('Account dashboard could not load. Use Retry dashboard or End this session.');}
+ if(hasCallback||callbackError){history.replaceState(null,'',location.pathname);if(callbackError){show('auth',true);status('This email link is invalid or already used. Request a new email, or sign in if already verified.');return;}try{checked(await client.auth.setSession({access_token:callback.get('access_token'),refresh_token:callback.get('refresh_token')}));recovering=callbackType==='recovery';}catch(error){show('auth',true);status('This email link is invalid or already used. Request a new email, or sign in if already verified.');return;}}
+ try{await refresh();if(hasCallback&&!recovering)status('Email verified.');}catch(error){show('auth',false);show('emergency-logout',true);show('retry-dashboard',true);status('Account dashboard could not load. Use Retry dashboard or End this session.');}
 }
 init().catch(()=>{show('auth',true);$('login-fields').disabled=true;status('Account service could not load. Check your internet connection, disable any script blocker for this page, or reload.');show('retry-connection',true);}).finally(()=>{delete $('status').dataset.busy;$('status').removeAttribute('aria-busy');});
