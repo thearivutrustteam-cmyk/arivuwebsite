@@ -1,4 +1,4 @@
-import {url,key,enabled,publicRegistration} from './arivu-id-config.js';
+import {url,key,enabled,publicRegistration} from './arivu-id-config.js?v=20261212-2';
 const $=id=>document.getElementById(id), show=(id,yes)=>{$(id).hidden=!yes}, status=s=>{$('status').textContent=s};
 let client,user,member,recovering=false,busy=false,idleTimer;
 const redirect=location.origin+location.pathname;
@@ -43,14 +43,15 @@ async function endSession(message='Signed out.'){
  try{await client.auth.signOut({scope:'local'});}finally{location.replace(location.pathname);}
 }
 async function init(){
- if(!enabled||!url||!key)return;
- const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+ if(!enabled||!url||!key){status('Sign-in is not configured. Contact Arivu staff.');return;}
+ status('Connecting to Arivu ID…');
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm').catch(async()=>{await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://unpkg.com/@supabase/supabase-js@2.49.4/dist/umd/supabase.js';script.onload=resolve;script.onerror=reject;document.head.append(script);});if(!window.supabase?.createClient)throw Error('Account library unavailable');return window.supabase;});
  client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true}});
  show('signup',publicRegistration);show('reset',publicRegistration);$('emergency-logout').onclick=()=>endSession();
  for(const event of ['pointerdown','keydown','touchstart'])addEventListener(event,resetIdle,{passive:true});
  client.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY')recovering=true;if(event==='SIGNED_OUT'){recovering=false;clearTimeout(idleTimer);clear();show('emergency-logout',false);show('auth',true);status('Signed out.');}if(event==='PASSWORD_RECOVERY'||event==='INITIAL_SESSION')setTimeout(()=>refresh().catch(e=>status(e.message)),0);});
  $('login').onsubmit=run(async()=>{checked(await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value}));$('password').value='';await refresh();});
- $('signup').onclick=run(async()=>{if(!publicRegistration||!$('login').reportValidity())return;const result=checked(await client.auth.signUp({email:$('email').value.trim(),password:$('password').value,options:{emailRedirectTo:redirect}}));$('password').value='';if(result.session)await refresh();else status('Check your email for a confirmation link, then sign in.');});
+ $('signup').onclick=run(async()=>{if(!publicRegistration||!$('login').reportValidity())return;if($('password').value.length<12){status('Use a password with at least 12 characters.');return;}const result=checked(await client.auth.signUp({email:$('email').value.trim(),password:$('password').value,options:{emailRedirectTo:redirect}}));$('password').value='';if(result.session)await refresh();else status('Check your email for a confirmation link, then sign in.');});
  $('reset').onclick=run(async()=>{if(!publicRegistration||!$('email').reportValidity())return;checked(await client.auth.resetPasswordForEmail($('email').value.trim(),{redirectTo:redirect}));status('If an account exists, check your email for recovery instructions.');});
  $('recover-form').onsubmit=run(async()=>{checked(await client.auth.updateUser({password:$('new-password').value}));recovering=false;checked(await client.auth.signOut());clear();show('auth',true);status('Password updated. Sign in again.');});
  $('logout').onclick=run(async()=>{await endSession();});
@@ -60,5 +61,7 @@ async function init(){
  $('notes-form').onsubmit=run(async()=>{checked(await client.from('arivu_progress').upsert({user_id:user.id,notes:$('notes').value,updated_at:new Date().toISOString()}));status('Learning notes saved.');});
  $('upload-form').onsubmit=run(async()=>{const f=$('file').files[0];if(!f||f.size>26214400)throw Error('Choose a file no larger than 25 MB.');const safe=f.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,120)||'work';checked(await client.storage.from('arivu-work').upload(user.id+'/'+crypto.randomUUID()+'-'+safe,f,{upsert:false,contentType:'application/octet-stream'}));$('file').value='';await files();status('File saved.');});
  addEventListener('pagehide',()=>clear());addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+ await refresh();
+ $('login-fields').disabled=false;
 }
-init().catch(()=>status('Account service unavailable. Please try again later.'));
+init().catch(()=>{show('auth',true);$('login-fields').disabled=true;status('Account service could not load. Check your internet connection, disable any script blocker for this page, or reload.');});
