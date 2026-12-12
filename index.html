@@ -3,6 +3,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script>
+  (()=>{const p=new URLSearchParams(location.hash.slice(1));if((p.has('access_token')&&p.has('refresh_token'))||p.has('error_code')){location.replace('/arivu-id.html'+location.hash);}})();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f5ee">
   <title>The Arivu Initiative | Computers for shared spaces</title>
